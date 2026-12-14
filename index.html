@@ -172,6 +172,8 @@ body.racing #pcorner .gearIco{opacity:0}
 .cliplist{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .clip{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #f0c8d2;border-radius:99px;padding:4px 6px 4px 10px;font-size:14px}
 .clip button{border:none;background:#f3f3f3;border-radius:99px;padding:6px 10px;font-size:14px}
+.clipstatus{background:#eefaf0;border-radius:10px;padding:8px 10px;font-weight:600;color:#245}
+.clipstatus.warn{background:#fff3d6;color:#5a4300}
 .recrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .recbtn{padding:12px 18px;font-size:17px;font-weight:700;border-radius:12px;border:none;background:#ff4f7a;color:#fff;-webkit-appearance:none;appearance:none}
 .recfile{position:relative;overflow:hidden;display:inline-block;padding:11px 14px;font:600 15px system-ui,sans-serif;border-radius:12px;background:#eef3ff;border:1px solid #cdd8f5;color:#223}
@@ -355,7 +357,8 @@ body.racing #pcorner .gearIco{opacity:0}
       <label><input type="radio" name="lang" value="es"> 🇵🇷 Español</label>
     </section>
     <section class="psec" id="sec-voice"><h3 class="ph">❤️ Family voice</h3>
-      <p class="pnote">Record your own voice! The game plays it when he gets a question right, or to cheer him on when he misses one. Up to 3 recordings each, about 5 seconds max. <b>Recordings stay on this phone only</b>, so record on each phone.</p>
+      <p class="pnote">Record your own voice! The game plays it when he gets a question right, or to cheer him on when he misses one. Up to 3 recordings each, about 5 seconds max. <b>Recordings stay on the phone they were made on</b>. To use them on another phone, tap <b>📤</b> next to a recording and AirDrop it, then on the other phone save it to Files and tap <b>📁 Use a voice memo</b>.</p>
+      <p id="clipStatus" class="pnote clipstatus"></p>
       <div class="recblock" data-slot="right"><b>When the answer is right</b> <i>e.g. “¡Eso es!”</i><div class="cliplist"></div>
         <div class="recrow"><button class="recbtn">● Record</button><label class="recfile">📁 Use a voice memo<input type="file" accept="audio/*,.m4a,.mp3,.wav,.aac"></label></div></div>
       <div class="recblock" data-slot="wrong"><b>When the answer is wrong</b> <i>e.g. “¡Sigue, que tú puedes!”</i><div class="cliplist"></div>
@@ -1274,10 +1277,25 @@ async function playClipObj(c){
 }
 async function playClip(slot){if(!S.settings.voice)return;const list=CLIPS.filter(c=>c.slot===slot);if(list.length)await playClipObj(pick(list))}
 let recState=null;
+// Home Screen icon and Safari tab keep separate storage on iPhone
+const inHomeScreenApp=()=>navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+// Send a recording to another phone (AirDrop / Messages); the other phone adds it with "📁 Use a voice memo"
+async function shareClip(c,slot,i){
+  const ext=/wav/.test(c.mime)?'wav':/webm/.test(c.mime)?'webm':'m4a',name=`${slot==='right'?'eso-es':'sigue'}-${i+1}.${ext}`;
+  const f=new File([c.data],name,{type:c.mime||'audio/mp4'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+}
 function renderClips(){
+  const nR=CLIPS.filter(c=>c.slot==='right').length,nW=CLIPS.filter(c=>c.slot==='wrong').length,home=inHomeScreenApp();
+  let s=`This phone has ${nR} “right” and ${nW} “wrong” recording${nR+nW===1?'':'s'}, saved in the ${home?'Home Screen app':'Safari tab'}.`;
+  if(!home)s+=' ⚠️ The Home Screen icon keeps its own separate recordings and settings. If he plays from the icon, open ⚙️ from the icon and record there.';
+  if(nR+nW===0)s+=' Recordings don’t move between phones by themselves: record here, or send them from the other phone with 📤.';
+  const st=$('#clipStatus');if(st){st.textContent=s;st.classList.toggle('warn',nR+nW===0||!home)}
   document.querySelectorAll('.recblock').forEach(bl=>{const slot=bl.dataset.slot,list=CLIPS.filter(c=>c.slot===slot),box=bl.querySelector('.cliplist');box.innerHTML='';
-    list.forEach((c,i)=>{const el=document.createElement('span');el.className='clip';el.innerHTML=`🎙️ #${i+1} <button data-a="play">▶</button><button data-a="del">🗑</button>`;
+    list.forEach((c,i)=>{const el=document.createElement('span');el.className='clip';el.innerHTML=`🎙️ #${i+1} <button data-a="play">▶</button><button data-a="share" aria-label="Send to another phone">📤</button><button data-a="del">🗑</button>`;
       el.querySelector('[data-a=play]').onclick=()=>playClipObj(c);
+      el.querySelector('[data-a=share]').onclick=()=>shareClip(c,slot,i);
       el.querySelector('[data-a=del]').onclick=async()=>{if(!confirm('Delete this recording?'))return;await VDB.del(c.id);await loadClips();renderClips()};box.appendChild(el)});
     const btn=bl.querySelector('.recbtn'),mine=recState&&recState.slot===slot;
     btn.disabled=(list.length>=3&&!mine)||(recState&&!mine);btn.classList.toggle('rec',!!mine);btn.textContent=mine?'■ Stop':list.length>=3?'Full (3 max)':'● Record'});
@@ -1299,9 +1317,11 @@ function micErrorText(err){const n=(err&&err.name)||'';
   if(n==='NotAllowedError'||n==='SecurityError')return 'The microphone was not allowed. Close the game completely (swipe it away), open it again and tap Allow when the iPhone asks. If it never asks: iPhone Settings → Apps → Safari → Microphone → Ask. Or use “📁 Use a voice memo” instead.';
   if(n==='NotFoundError')return 'No microphone was found on this device.';
   return `The microphone could not start (${n||err}). Close the game completely, open it again and try once more — or use “📁 Use a voice memo” instead.`}
+// ask the phone not to clear the game's saved data (recordings, stickers) when space is low
+function keepStorage(){try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}}
 async function saveClip(slot,mime,data){
   if(CLIPS.filter(c=>c.slot===slot).length>=3)throw new Error('full');
-  const c={id:String(Date.now()),slot,mime,data};await VDB.put(c);await loadClips();renderClips();return CLIPS.find(x=>x.id===c.id);
+  const c={id:String(Date.now()),slot,mime,data};await VDB.put(c);keepStorage();await loadClips();renderClips();return CLIPS.find(x=>x.id===c.id);
 }
 async function savedThenPlay(clip){recUI('saved','Saved! This is how it will sound…');if(clip)await playClipObj(clip);setTimeout(()=>{if($('#recOv').dataset.mode==='saved')recUI(null)},900)}
 async function toggleRec(slot){
@@ -1444,9 +1464,9 @@ onTap($('#garageBack'),()=>{SFX.tap();goMap()});
 onTap($('#changeBuddy'),()=>{SFX.tap();goBuddy()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();engineOff();touches.clear();save()}else if(state==='race'&&!paused){audioInit();engineOn()}});
 
-const VERSION='v9';$('#verLbl').textContent=VERSION;$('#verSet').textContent='· '+VERSION;
+const VERSION='v10';$('#verLbl').textContent=VERSION;$('#verSet').textContent='· '+VERSION;
 applyLang();resize();setTheme(THEMES[0],false);show('title');requestAnimationFrame(frame);
-loadClips();
+loadClips();keepStorage();
 if(restActive()){goRest()}
 // Offline: keep a copy of the game on the phone
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
