@@ -57,6 +57,17 @@ canvas{display:block}
 .arrow{position:fixed;bottom:22vh;font-size:min(18vmin,110px);color:#fff;text-shadow:0 4px 12px rgba(0,0,0,.35);opacity:0;transition:opacity .4s}
 #arrowL{left:7vw}#arrowR{right:7vw}
 .hud.hint .arrow{opacity:.9;animation:pulse 1s ease-in-out infinite}
+/* horn + turbo buttons (they also steer, so a resting thumb still works) */
+.hudbtn{pointer-events:auto;position:fixed;bottom:max(12px,env(safe-area-inset-bottom));width:min(20vmin,100px);height:min(20vmin,100px);border-radius:50%;border:5px solid #fff;
+  font-size:min(10vmin,50px);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 0 rgba(0,0,0,.25);padding:0;-webkit-user-select:none;touch-action:none}
+.hudbtn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.horn{left:max(12px,env(safe-area-inset-left));background:linear-gradient(#ffd25a,#ff9f1a)}
+.turbo{right:max(12px,env(safe-area-inset-right));--p:0;background:conic-gradient(#ff4f7a calc(var(--p)*1%),rgba(255,255,255,.5) 0)}
+.turbo span{display:flex;align-items:center;justify-content:center;width:76%;height:76%;border-radius:50%;background:rgba(40,40,80,.55);filter:grayscale(.7);opacity:.7}
+.turbo.ready{animation:pulse .6s ease-in-out infinite;box-shadow:0 0 0 6px rgba(255,215,0,.6),0 6px 0 rgba(0,0,0,.25)}
+.turbo.ready span,.turbo.on span{background:radial-gradient(#ffe066,#ff6b3b);filter:none;opacity:1}
+.turbo.on{animation:wiggle .3s linear infinite}
+#banner.count{font-size:min(30vmin,190px)}
 #banner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(16vmin,110px);font-weight:900;color:#ffd93b;text-shadow:0 .07em 0 #e0572b,0 .12em .3em rgba(0,0,0,.3);z-index:40;pointer-events:none;opacity:0;transform:scale(.3);transition:opacity .3s,transform .5s cubic-bezier(.3,1.6,.5,1);text-align:center}
 #banner.show{opacity:1;transform:scale(1)}
 /* quiz */
@@ -277,6 +288,8 @@ body.racing #pcorner .gearIco{opacity:0}
 <div id="hud" class="screen hud">
   <div class="hudtop"><div id="prog"><div id="progFill"></div><span id="progCar">🚗</span><span class="flag">🏁</span></div><div id="starCount">⭐ 0</div></div>
   <div id="arrowL" class="arrow">◀</div><div id="arrowR" class="arrow">▶</div>
+  <button id="hornBtn" class="hudbtn horn" aria-label="Horn">📯</button>
+  <button id="turboBtn" class="hudbtn turbo" aria-label="Turbo"><span>🚀</span></button>
 </div>
 <div id="banner" data-t="did"></div>
 
@@ -401,6 +414,7 @@ body.racing #pcorner .gearIco{opacity:0}
     <h3>Sound</h3>
     <label><input type="checkbox" id="setSound"> Sound effects</label>
     <label><input type="checkbox" id="setVoice"> Talking voice</label>
+    <label><input type="checkbox" id="setMusic"> Race music</label>
     <h3>Talking speed</h3>
     <label><input type="radio" name="speed" value="vslow"> Extra slow</label>
     <label><input type="radio" name="speed" value="slow"> Slow</label>
@@ -461,6 +475,10 @@ Object.assign(T.es,{garage:'Mis carros',restTitle:'¡Hora de descansar!',restBye
   gas:'¡Gasolinera!',gasSay:n=>[['¡El carro necesita gasolina!'],[n===1?'¡Toca la bomba una vez!':`¡Toca la bomba ${n} veces!`]],gasDone:n=>[['¡Lleno!'],[`¡Contaste hasta ${n}!`]],
   park:'¡A estacionar!',parkSay:[['¡Estaciona cada carro'],['en su color!']],parkTry:c=>[[`¡Busca el lugar ${c}!`]],parkDone:[['¡Todos estacionados!'],['¡Muy bien!']]});
 Object.assign(T.es.tags,{numbers:'Números',shapes:'Figuras',patterns:'Patrones'});
+Object.assign(T.en,{turboReady:[['Turbo is ready!'],['Tap the rocket!']],turboHint:[['Tap the rocket for turbo!']],whee:'WHEEE!',zoom:'ZOOM!',super:'SUPER!',
+  wows:['WOW!','YAY!','AWESOME!','GREAT!','YIPPEE!'],beepWord:'BEEP BEEP!',go:'GO!'});
+Object.assign(T.es,{turboReady:[['¡El turbo está listo!'],['¡Toca el cohete!']],turboHint:[['¡Toca el cohete para el turbo!']],whee:'¡WIII!',zoom:'¡ZUUM!',super:'¡SÚPER!',
+  wows:['¡WOW!','¡YUPI!','¡GENIAL!','¡BRAVO!','¡OLÉ!'],beepWord:'¡BIP BIP!',go:'¡YA!'});
 // Unlocked by collecting stickers
 const EXTRA_BUDDIES=[{e:'🦄',c:'#b57bff',name:'Unicorn',es:'Unicornio',need:3},{e:'🐼',c:'#5b6b7f',name:'Panda',es:'Panda',need:8},{e:'🐯',c:'#ff8a1f',name:'Tiger',es:'Tigre',need:13},{e:'🐵',c:'#b07a3c',name:'Monkey',es:'Changuito',need:18}];
 const ALL_BUDDIES=[...BUDDIES,...EXTRA_BUDDIES];
@@ -495,7 +513,7 @@ const LETTERS={A:['🍎','apple'],B:['⚽','ball'],C:['🐱','cat'],D:['🐶','d
 const SAVE_KEY='beepbeep_v1';
 const DEFAULTS={v:2,buddy:null,carStyle:'race',unlocked:1,completed:[],stickers:[],totalStars:0,levelsDone:0,miniIdx:0,
   stats:{topics:{},items:{},days:{}},adapt:{level:5,recent:[]},play:{races:0,ms:0,lastActive:0},restUntil:0,
-  settings:{lang:'en',speed:'slow',voiceName:{en:'',es:''},sound:true,voice:true,math:'auto',perLevel:1,kidName:'',nameLang:'es',limit:'off',restMin:30,minigames:true,
+  settings:{lang:'en',speed:'slow',voiceName:{en:'',es:''},sound:true,voice:true,math:'auto',perLevel:1,kidName:'',nameLang:'es',limit:'off',restMin:30,minigames:true,music:true,
     subjects:{math:true,count:true,numbers:true,shapes:true,patterns:true,english:true,spanish:true,letters:true}}};
 const clone=o=>JSON.parse(JSON.stringify(o));
 function load(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));if(d){const m=Object.assign(clone(DEFAULTS),d);const ds=d.settings||{};m.settings=Object.assign(clone(DEFAULTS.settings),ds);m.settings.subjects=Object.assign(clone(DEFAULTS.settings.subjects),ds.subjects||{});m.settings.voiceName=Object.assign(clone(DEFAULTS.settings.voiceName),ds.voiceName||{});
@@ -551,7 +569,16 @@ function tone(f,d,o={}){
 }
 const SFX={
   tap(){tone(660,.08,{type:'triangle',vol:.2,to:900})},
-  star(){tone(988,.1,{vol:.25});tone(1480,.18,{vol:.22,delay:.07})},
+  // star streak: each catch climbs a happy scale
+  star(n=1){const sc=[0,2,4,7,9,12,14,16,19,21,24],f=784*Math.pow(2,sc[Math.min(n-1,sc.length-1)]/12);tone(f,.1,{vol:.25});tone(f*1.5,.18,{vol:.2,delay:.06})},
+  whee(){tone(300,.6,{type:'triangle',vol:.3,to:1300});tone(450,.5,{vol:.12,to:1800,delay:.05})},
+  land(){tone(160,.18,{type:'sine',vol:.4,to:60});tone(500,.12,{type:'triangle',vol:.12,delay:.05})},
+  ready(){[659,784,988,1319].forEach((f,i)=>tone(f,.14,{type:'square',vol:.08,delay:i*.08}))},
+  turbo(){tone(120,1.1,{type:'sawtooth',vol:.18,to:900});tone(240,.9,{type:'square',vol:.06,to:1500,delay:.05})},
+  zoom(){tone(400,.35,{type:'sawtooth',vol:.12,to:1400})},
+  horn(){for(const d of [0,.2]){tone(392,.16,{type:'square',vol:.12,delay:d});tone(494,.16,{type:'square',vol:.1,delay:d})}},
+  pop(){tone(rand(500,900),.25,{type:'triangle',vol:.15,to:rand(120,200)})},
+  go(n){n<3?tone(523,.18,{type:'square',vol:.12}):tone(1047,.45,{type:'square',vol:.14})},
   boing(){tone(420,.38,{type:'triangle',vol:.35,to:110});tone(640,.25,{vol:.15,to:220,delay:.05})},
   yay(){[523,659,784,1047].forEach((f,i)=>tone(f,.22,{type:'triangle',vol:.25,delay:i*.1}));tone(1047,.6,{vol:.2,delay:.42})},
   soft(){tone(392,.18,{vol:.18});tone(330,.26,{vol:.18,delay:.16})},
@@ -562,6 +589,27 @@ let eng=null;
 function engineOn(){if(!AC||eng||!S.settings.sound)return;const o=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';o.frequency.value=55;f.type='lowpass';f.frequency.value=280;g.gain.value=.0001;o.connect(f);f.connect(g);g.connect(master);o.start();g.gain.exponentialRampToValueAtTime(.045,AC.currentTime+.5);eng={o,g}}
 function engineOff(){if(!eng)return;const {o,g}=eng;eng=null;g.gain.cancelScheduledValues(AC.currentTime);g.gain.setTargetAtTime(.0001,AC.currentTime,.08);o.stop(AC.currentTime+.4)}
 function engineSet(fr){if(eng)eng.o.frequency.setTargetAtTime(48+fr*70,AC.currentTime,.1)}
+/* ---------- race music: a bouncy loop (melody, bass, drums), a new key on each road ---------- */
+const MUS={on:false,gain:null,next:0,step:0,timer:null,root:0,noise:null};
+const MEL=[0,null,4,null,7,null,4,7, 9,null,7,null,4,null,2,null, 0,null,4,null,7,null,9,7, 12,null,9,7,4,null,null,null,
+           5,null,9,null,12,null,9,null, 7,null,4,null,2,null,4,null, 0,null,4,7,9,7,4,2, 0,null,null,null,7,null,null,null];
+const BASS=[0,0,9,9,5,5,7,7, 5,5,7,7,0,7,0,0];
+function musNote(f,t,d,type,vol){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(MUS.gain);o.start(t);o.stop(t+d+.05)}
+function musDrum(t,kind){if(kind==='k'){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);
+    g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.0001,t+.15);o.connect(g);g.connect(MUS.gain);o.start(t);o.stop(t+.2);return}
+  if(!MUS.noise){const b=AC.createBuffer(1,AC.sampleRate*.05,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;MUS.noise=b}
+  const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=MUS.noise;f.type='highpass';f.frequency.value=7000;
+  g.gain.setValueAtTime(kind==='s'?.25:.08,t);g.gain.exponentialRampToValueAtTime(.0001,t+(kind==='s'?.12:.04));s.connect(f);f.connect(g);g.connect(MUS.gain);s.start(t)}
+function musTick(){if(!MUS.on)return;const spb=60/140/2,fast=turbo>0?.82:1; // eighth notes; a bit faster on turbo
+  while(MUS.next<AC.currentTime+.25){const s=MUS.step,t0=MUS.next,r=MUS.root;
+    const m=MEL[s%MEL.length];if(m!==null){const f=523.25*Math.pow(2,(m+r)/12);musNote(f,t0,spb*.9,'square',.035);musNote(f/2,t0,spb*.9,'triangle',.05)}
+    if(s%4===0)musNote(130.81*Math.pow(2,(BASS[(s>>2)%BASS.length]+r)/12),t0,spb*3.5,'triangle',.16);
+    if(s%8===0||s%8===5)musDrum(t0,'k');if(s%8===4)musDrum(t0,'s');if(s%2===1)musDrum(t0,'h');
+    MUS.next+=spb*fast;MUS.step++}}
+function musicStart(){if(!AC||MUS.on||!S.settings.sound||S.settings.music===false)return;MUS.on=true;MUS.gain=AC.createGain();MUS.gain.gain.value=.0001;MUS.gain.connect(master);
+  MUS.gain.gain.exponentialRampToValueAtTime(.55,AC.currentTime+.4);MUS.root=[0,2,-3,5,-2,3][level%6];MUS.step=0;MUS.next=AC.currentTime+.05;MUS.timer=setInterval(musTick,60);musTick()}
+function musicStop(){if(!MUS.on)return;MUS.on=false;clearInterval(MUS.timer);const g=MUS.gain;try{g.gain.cancelScheduledValues(AC.currentTime);g.gain.setTargetAtTime(.0001,AC.currentTime,.15)}catch(e){}setTimeout(()=>{try{g.disconnect()}catch(e){}},800)}
 
 /* ---------- speech ---------- */
 const synth=window.speechSynthesis;
@@ -665,10 +713,13 @@ function rr(c,x,y,w,h,r){r=Math.min(r,w/2,h/2);c.beginPath();c.moveTo(x+r,y);c.a
 function shade(hex,amt){const n=parseInt(hex.slice(1),16);const f=v=>Math.round(clamp(amt<0?v*(1+amt):v+(255-v)*amt,0,255));return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`}
 
 /* ---------- road ---------- */
-const SEG=200,ROADW=1600,CAMH=1000,DRAW=110,MAXSPEED=2600;
+const SEG=200,ROADW=1600,CAMH=1000,DRAW=110,MAXSPEED=3100;
 const CAMD=1/Math.tan(50*Math.PI/180),PLAYERZ=CAMH*CAMD;
 let road={segs:[],finishIdx:0,attract:true},theme=THEMES[0];
 let pos=0,speed=0,playerX=0,steerVis=0,bumpT=0,lastSeg=-1,bgOff=0,t=0,raceT=0,lastInputT=0,stars=0,level=0;
+// excitement: turbo (charged by stars), speed pads, ramps/jumps, star streaks
+let turbo=0,charge=0,turboReady=false,readyAt=0,turboHinted=false,boostT=0,air=0,combo=0,lastCollectT=-9,countT=0,countStep=-1,hornT=0;
+const CHARGE_FULL=5,AIR_TIME=.95;
 let state='title',paused=false,flowId=0;
 
 function buildRoad(th,withItems){
@@ -690,6 +741,15 @@ function buildRoad(th,withItems){
       if(r<.55){const off=pick([-.5,0,.5]),n=ri(4,6);for(let k=0;k<n;k++){const s=segs[i+k*4];if(s)s.items.push({kind:'star',e:'⭐',off,sz:.17,alive:true})}i+=n*4+ri(10,18)}
       else if(r<.82){segs[i].items.push({kind:'bump',e:pick(th.bump),off:pick([-.45,0,.45]),sz:.22,alive:true});i+=ri(14,22)}
       else{segs[i].items.push({kind:'treat',e:th.treat,off:rand(-.55,.55),sz:.19,alive:true});i+=ri(14,22)}}
+    // speed pads every so often
+    for(let j=90;j<finishIdx-30;j+=ri(80,120))segs[j].items.push({kind:'boost',e:'⏫',off:pick([-.45,0,.45]),sz:.2,alive:true});
+    // two ramps (full road width, can't miss) with stars floating over the landing
+    for(const f of [.33,.68]){const j=Math.floor(finishIdx*f);
+      for(let k=j-2;k<j+16;k++)if(segs[k])segs[k].items=segs[k].items.filter(it=>it.kind!=='bump');
+      for(let k=0;k<3;k++)segs[j+k].items.push({kind:'ramp',part:k,off:0,sz:0,alive:true});
+      for(let k=0;k<4;k++)segs[j+5+k*2].items.push({kind:'star',e:'⭐',off:[-.5,0,.5,0][k],sz:.17,alive:true,air:true})}
+    // one golden super-star hidden in each race
+    const g=Math.floor(finishIdx*rand(.45,.85));segs[g].items.push({kind:'gold',e:'🌟',off:pick([-.5,0,.5]),sz:.27,alive:true});
   }
   road={segs,finishIdx,attract:!withItems};
 }
@@ -743,12 +803,21 @@ function renderRoad(){
     else{poly(p1.x-p1.w,p1.y,p1.x+p1.w,p1.y,p2.x+p2.w,p2.y,p2.x-p2.w,p2.y,th.road[alt]);
       if(!alt){const l1=p1.w/28,l2=p2.w/28;poly(p1.x-l1,p1.y,p1.x+l1,p1.y,p2.x+l2,p2.y,p2.x-l2,p2.y,'#fff3a8')}}
     for(const sp of sg.sprites){const s=sp.sz*p1.w;if(s<2||s>H*2)continue;ctx.drawImage(emo(sp.e),p1.x+sp.off*p1.w-s/2,p1.y-s*.95,s,s)}
-    for(const it of sg.items){if(!it.alive)continue;const s=it.sz*p1.w;if(s<2)continue;const bob=it.kind==='bump'?0:(Math.sin(t*5+sg.i)*.04+.05)*p1.w;
-      ctx.drawImage(emo(it.e),p1.x+it.off*p1.w-s/2,p1.y-s*.95-bob,s,s)}
+    for(const it of sg.items){if(!it.alive)continue;
+      if(it.kind==='ramp'){ // raised striped wedge across the road
+        const h1=it.part*.075*p1.w,h2=(it.part+1)*.075*p2.w,a1=p1.w*.88,a2=p2.w*.88;
+        poly(p1.x-a1,p1.y-h1,p1.x+a1,p1.y-h1,p2.x+a2,p2.y-h2,p2.x-a2,p2.y-h2,it.part%2?'#ffd23f':'#ff7b1f');
+        poly(p1.x-a1,p1.y-h1,p1.x-a1,p1.y,p2.x-a2,p2.y,p2.x-a2,p2.y-h2,'rgba(0,0,0,.25)');poly(p1.x+a1,p1.y-h1,p1.x+a1,p1.y,p2.x+a2,p2.y,p2.x+a2,p2.y-h2,'rgba(0,0,0,.25)');
+        if(it.part===2){const aw=p2.w*.12;for(const ox of [-.45,0,.45]){const ax=p2.x+ox*p2.w,ay=p2.y-h2;poly(ax-aw,ay+aw*.9,ax,ay,ax+aw,ay+aw*.9,ax,ay+aw*.5,'#fff')}}
+        continue}
+      const s=it.sz*p1.w;if(s<2)continue;
+      const bob=it.kind==='bump'||it.kind==='boost'?0:(Math.sin(t*5+sg.i)*.04+.05)*p1.w+(it.air?.25*p1.w:0);
+      const sc=it.kind==='gold'?1+Math.sin(t*8)*.12:1;
+      ctx.drawImage(emo(it.e),p1.x+it.off*p1.w-s*sc/2,p1.y-s*sc*.95-bob,s*sc,s*sc)}
   }
 }
 // Rear view of the player's car. style: race | fire | police | monster | taxi | rocket
-function drawCar(c,cx,by,w,col,driver,tilt,bounce,style='race'){
+function drawCar(c,cx,by,w,col,driver,tilt,bounce,style='race',boost=false){
   const h=w*.6,flash=Math.floor(t*5)%2;c.save();c.translate(cx,by);
   c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(0,0,w*.56,h*.12,0,0,Math.PI*2);c.fill();
   c.translate(0,-bounce);c.rotate(tilt*.06);
@@ -758,9 +827,12 @@ function drawCar(c,cx,by,w,col,driver,tilt,bounce,style='race'){
     c.fillStyle='#888';rr(c,-w*.2,-h*.62,w*.4,h*.1,4);c.fill();
     c.translate(0,-h*.5);
   }else{c.fillStyle='#222';rr(c,-w*.5,-h*.42,w*.2,h*.44,w*.05);c.fill();rr(c,w*.3,-h*.42,w*.2,h*.44,w*.05);c.fill()}
-  if(style==='rocket'){ // flames out the back
-    for(const sx of [-.17,.17]){const fl=h*(.22+Math.random()*.12);const g=c.createRadialGradient(sx*w,-h*.24,1,sx*w,-h*.24+fl*.3,fl);
+  if(style==='rocket'||boost){ // flames out the back (rocket car always, any car on turbo)
+    const big=boost?1.9:1;
+    for(const sx of [-.17,.17]){const fl=h*(.22+Math.random()*.12)*big;const g=c.createRadialGradient(sx*w,-h*.24,1,sx*w,-h*.24+fl*.3,fl);
       g.addColorStop(0,'#fff6b0');g.addColorStop(.4,'#ffb020');g.addColorStop(1,'rgba(255,80,0,0)');c.fillStyle=g;c.beginPath();c.arc(sx*w,-h*.24,fl,0,7);c.fill()}
+  }
+  if(style==='rocket'){
     c.fillStyle=shade(col,-.3);for(const sx of [-1,1]){c.beginPath();c.moveTo(sx*w*.5,-h*.8);c.lineTo(sx*w*.68,-h*.35);c.lineTo(sx*w*.5,-h*.4);c.fill()}
   }
   c.fillStyle=col;rr(c,-w*.5,-h*.86,w,h*.64,w*.14);c.fill();
@@ -789,16 +861,34 @@ function buddy(){let i=S.buddy==null?0:S.buddy;const b=ALL_BUDDIES[i];return b&&
 function carStyle(){const c=CARS.find(x=>x.id===S.carStyle);return c&&c.need<=S.stickers.length?c.id:'race'}
 function render(){
   ctx.setTransform(DPR,0,0,DPR,0,0);drawBg();renderRoad();
-  const bounce=bumpT>0?Math.abs(Math.sin(bumpT*18))*28*bumpT:Math.sin(t*28)*speed/MAXSPEED*1.2;
+  const fast=turbo>0||boostT>0;
+  if(fast||(state==='race'&&speed>MAXSPEED*.97))speedLines(turbo>0?30:fast?18:8);
+  let bounce=bumpT>0?Math.abs(Math.sin(bumpT*18))*28*bumpT:Math.sin(t*28)*speed/MAXSPEED*1.2;
+  if(air>0)bounce+=Math.sin(Math.PI*(1-air/AIR_TIME))*H*.17; // flying off a ramp (shadow stays on the road)
   const b=buddy(),st=carStyle(),w=carW()*(st==='monster'?.9:1);
-  drawCar(ctx,W/2+steerVis*W*.012,H-Math.max(6,H*.025),w,carColor(st,b.c),b.e,steerVis,bounce,st);
+  drawCar(ctx,W/2+steerVis*W*.012,H-Math.max(6,H*.025),w,carColor(st,b.c),b.e,steerVis+(air>0?Math.sin(t*9)*.5:0),bounce,st,turbo>0||boostT>0);
 }
+// white streaks rushing past when going fast
+function speedLines(n){const cx=W/2,cy=H*.42;ctx.save();ctx.lineCap='round';
+  for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),r0=rand(.28,.55)*Math.max(W,H),len=rand(.08,.2)*Math.max(W,H);
+    ctx.strokeStyle=`rgba(255,255,255,${rand(.25,.6)})`;ctx.lineWidth=rand(2,5);ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0*.6);ctx.lineTo(cx+Math.cos(a)*(r0+len),cy+Math.sin(a)*(r0+len)*.6);ctx.stroke()}
+  ctx.restore()}
 
 /* ---------- fx ---------- */
 const parts=[];
 function confetti(n=140){const cols=['#ff4f7a','#ffd93b','#4be08a','#5cc2ff','#b98bff','#ff9a3b'];for(let i=0;i<n;i++)parts.push({k:'c',x:rand(0,W),y:rand(-H*.4,-10),vx:rand(-40,40),vy:rand(140,320),r:rand(0,6),vr:rand(-8,8),w:rand(7,12),h:rand(10,18),col:pick(cols),life:rand(2.5,4)})}
 function burst(x,y,e,n=6,size=34){for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),s=rand(150,380);parts.push({k:'e',e,x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-200,r:0,vr:rand(-6,6),size,life:rand(.6,1.1),g:700})}}
 function flyTo(e,x,y,tx,ty,size){parts.push({k:'f',e,x0:x,y0:y,tx,ty,size,tt:0,dur:.6})}
+// big bouncy words: "¡WOW!", "TURBO!", "COMBO x5"
+const POP_COLS=['#ff4f7a','#ffb020','#22c065','#2b8ce0','#9b5cff'];
+function popWord(txt,col){parts.push({k:'t',txt,x:W/2+rand(-W*.12,W*.12),y:H*.36,vx:0,vy:-55,r:rand(-.12,.12),vr:0,g:.001,life:1.3,max:1.3,size:Math.min(W*.11,H*.17),col:col||pick(POP_COLS)})}
+// buddy reacts with a face above the car
+function react(e){parts.push({k:'e',e,x:W/2+rand(-10,10),y:H-carW()*1.05,vx:0,vy:-70,r:0,vr:0,g:.001,size:carW()*.38,life:1.1})}
+// fireworks for the finish line
+function fireworks(n=6){for(let k=0;k<n;k++)setTimeout(()=>{const x=rand(W*.15,W*.85),y=rand(H*.1,H*.38),col=pick(POP_COLS.concat(['#ffd93b','#fff']));
+  for(let i=0;i<36;i++){const a=i/36*Math.PI*2,s=rand(130,250);parts.push({k:'d',x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:0,vr:0,g:110,col,size:rand(3,5),life:rand(.9,1.4)})}
+  SFX.pop()},k*380)}
 let fxDirty=false;
 function updFx(dt){
   if(!parts.length&&!fxDirty)return;
@@ -810,13 +900,18 @@ function updFx(dt){
     p.vy+=(p.g||60)*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;
     fctx.save();fctx.translate(p.x,p.y);fctx.rotate(p.r);fctx.globalAlpha=Math.min(1,p.life*2);
     if(p.k==='c'){fctx.fillStyle=p.col;fctx.fillRect(-p.w/2,-p.h/2,p.w,p.h)}
+    else if(p.k==='t'){const age=p.max-p.life,sc=age<.15?.4+age/.15*.8:age<.3?1.2-(age-.15)/.15*.2:1;fctx.scale(sc,sc);
+      fctx.font=`900 ${Math.round(p.size)}px ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif`;fctx.textAlign='center';fctx.textBaseline='middle';
+      fctx.lineJoin='round';fctx.lineWidth=p.size*.16;fctx.strokeStyle='#fff';fctx.strokeText(p.txt,0,0);fctx.fillStyle=p.col;fctx.fillText(p.txt,0,0)}
+    else if(p.k==='d'){fctx.fillStyle=p.col;fctx.beginPath();fctx.arc(0,0,p.size,0,7);fctx.fill()}
     else fctx.drawImage(emo(p.e),-p.size/2,-p.size/2,p.size,p.size);
     fctx.restore()}
 }
 
 /* ---------- input ---------- */
 const touches=new Map();let keyDir=0;
-addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#pcorner,button,#parent'))return;touches.set(e.pointerId,e.clientX)});
+// the horn and turbo buttons still steer (a thumb resting on them should keep steering)
+addEventListener('pointerdown',e=>{const tg=e.target.closest?e.target:null;if(tg&&(tg.closest('#pcorner,#parent,#gate,#recOv')||(tg.closest('button')&&!tg.closest('.hudbtn'))))return;touches.set(e.pointerId,e.clientX)});
 addEventListener('pointermove',e=>{if(touches.has(e.pointerId))touches.set(e.pointerId,e.clientX)});
 for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>touches.delete(e.pointerId));
 addEventListener('blur',()=>touches.clear());
@@ -830,23 +925,47 @@ document.addEventListener('dblclick',e=>e.preventDefault());
 /* ---------- game loop ---------- */
 const hud=$('#hud'),starEl=$('#starCount');
 function updateRace(dt){
-  raceT+=dt;speed=Math.min(MAXSPEED,speed+MAXSPEED*.5*dt);if(bumpT>0)bumpT=Math.max(0,bumpT-dt);
+  raceT+=dt;if(bumpT>0)bumpT=Math.max(0,bumpT-dt);if(turbo>0)turbo=Math.max(0,turbo-dt);if(boostT>0)boostT=Math.max(0,boostT-dt);
+  const top=MAXSPEED*(turbo>0?1.7:boostT>0?1.45:1);
+  speed=speed<top?Math.min(top,speed+MAXSPEED*(turbo>0||boostT>0?2.4:.55)*dt):Math.max(top,speed-MAXSPEED*.9*dt);
+  if(air>0){air=Math.max(0,air-dt);if(air===0)landJump()}
   pos+=speed*dt;
   const dir=inputDir();if(dir)lastInputT=raceT;
   steerVis+=(dir-steerVis)*Math.min(1,dt*8);playerX=clamp(playerX+dir*dt*1.5,-.72,.72);
   const cur=Math.floor((pos+PLAYERZ)/SEG),ps=road.segs[cur];bgOff+=(ps?ps.curve:0)*speed*dt/SEG*.0025;
-  for(let i=lastSeg+1;i<=cur;i++){const sg=road.segs[i];if(!sg)continue;for(const it of sg.items){if(it.alive&&Math.abs(it.off-playerX)<.3){it.alive=false;collect(it)}}}
+  const reach=turbo>0||air>0?1.3:.3; // turbo and jumps pull in stars from every lane
+  for(let i=lastSeg+1;i<=cur;i++){const sg=road.segs[i];if(!sg)continue;
+    for(const it of sg.items){if(!it.alive)continue;
+      if(it.kind==='ramp'){it.alive=false;if(it.part===2&&air<=0)launchJump();continue}
+      if(Math.abs(it.off-playerX)<(it.kind==='boost'?.32:reach)){it.alive=false;collect(it)}}}
   lastSeg=cur;engineSet(speed/MAXSPEED);
   $('#progFill').style.width=$('#progCar').style.left=clamp(cur/road.finishIdx*100,0,100)+'%';
   hud.classList.toggle('hint',raceT<4.5||raceT-lastInputT>9);
+  updateTurboBtn();
+  // turbo ready but not pressed: remind once, then fire it anyway so the fun still happens
+  if(turboReady&&turbo<=0){if(!turboHinted&&raceT-readyAt>5){turboHinted=true;say(tr('turboHint'))}if(raceT-readyAt>10)goTurbo()}
   if(cur>=road.finishIdx)finishLevel();
 }
+function launchJump(){air=AIR_TIME;SFX.whee();popWord(tr('whee'));react(pick(['🤩','😆','🥳']))}
+function landJump(){bumpT=.45;SFX.land();burst(W/2,H-carW()*.3,'✨',8,30)}
+function chargeUp(n){if(turbo>0)return;charge=Math.min(CHARGE_FULL,charge+n);if(charge>=CHARGE_FULL&&!turboReady){turboReady=true;readyAt=raceT;turboHinted=false;SFX.ready();say(tr('turboReady'))}}
+function goTurbo(){if(!turboReady||turbo>0||state!=='race')return;turboReady=false;charge=0;turbo=3.2;SFX.turbo();popWord('TURBO!','#ff4f7a');react('😎');updateTurboBtn()}
+function honk(){if(state!=='race'&&state!=='count')return;if(t-hornT<.25)return;hornT=t;SFX.horn();if(bumpT<.2)bumpT=.25;if(Math.random()<.4)popWord(tr('beepWord'),'#ffb020')}
+let lastTurboUI='';
+function updateTurboBtn(){const b=$('#turboBtn'),k=turbo>0?'on':turboReady?'ready':'c'+charge;if(k===lastTurboUI)return;lastTurboUI=k;
+  b.classList.toggle('ready',turboReady&&turbo<=0);b.classList.toggle('on',turbo>0);b.style.setProperty('--p',turbo>0?100:Math.round(charge/CHARGE_FULL*100))}
 function collect(it){
   const r=starEl.getBoundingClientRect(),cx=W/2,cy=H-carW()*.7;
-  if(it.kind==='bump'){SFX.boing();speed*=.55;bumpT=.7;
+  if(it.kind==='boost'){boostT=1.4;SFX.zoom();popWord(tr('zoom'),'#2b8ce0');return}
+  // star streaks: each catch soon after the last one chimes a note higher
+  combo=raceT-lastCollectT<1.7?combo+1:1;lastCollectT=raceT;
+  if(it.kind==='bump'){SFX.boing();bumpT=.7;
+    if(turbo>0||air>0){confetti(25);react('😜')}else{speed*=.55;if(Math.random()<.5)react(pick(['😜','😝','🙃']))}
     parts.push({k:'e',e:it.e,x:cx,y:cy,vx:(Math.random()<.5?-1:1)*rand(250,420),vy:-rand(500,700),r:0,vr:rand(-10,10),size:carW()*.6,life:1.6,g:1200});
-    burst(cx,cy,'✨',5,28);addStars(1,'⭐',cx,cy,r)}
-  else{SFX.star();addStars(it.kind==='treat'?3:1,it.e,cx,cy,r);if(it.kind==='treat')burst(cx,cy,'⭐',6,30)}
+    burst(cx,cy,'✨',5,28);addStars(1,'⭐',cx,cy,r);chargeUp(1)}
+  else if(it.kind==='gold'){SFX.yay();addStars(5,'🌟',cx,cy,r);burst(cx,cy,'🌟',10,40);confetti(60);popWord(tr('super'),'#ffb020');react('😍');chargeUp(CHARGE_FULL)}
+  else{SFX.star(combo);addStars(it.kind==='treat'?3:1,it.e,cx,cy,r);if(it.kind==='treat'){burst(cx,cy,'⭐',6,30);react('😋')}chargeUp(it.kind==='treat'?2:1);
+    if(combo===3)popWord(pick(tr('wows')));else if(combo>=5&&combo%5===0)popWord(`COMBO x${combo}`)}
 }
 function addStars(n,e,x,y,r){flyTo(e,x,y,r.left+r.width/2,r.top+r.height/2,carW()*.45);setTimeout(()=>{stars+=n;starEl.textContent='⭐ '+stars;starEl.classList.remove('pop');void starEl.offsetWidth;starEl.classList.add('pop')},600)}
 let saveT=0;
@@ -854,6 +973,7 @@ function update(dt){
   t+=dt;if(paused)return;
   if(state!=='title'&&state!=='rest'&&!document.hidden){ // count play time for the rest timer
     S.play.ms+=dt*1000;S.play.lastActive=Date.now();saveT+=dt;if(saveT>5){saveT=0;save()}}
+  if(state==='count'){updateCount(dt);return}
   if(state==='race'){updateRace(dt);return}
   const slow=['finish','quiz','sticker','mini','unlock'].includes(state);
   const target=slow?(state==='finish'?900:350):1300;speed+=(target-speed)*Math.min(1,dt*1.5);
@@ -884,7 +1004,7 @@ function nextIdx(){for(let i=0;i<S.unlocked;i++)if(!S.completed[i])return i;retu
 let greeted=false;
 function goMap(){
   if(restActive()||limitHit()){goRest();return}
-  flowId++;state='map';hush();engineOff();$('#banner').classList.remove('show');
+  flowId++;state='map';hush();engineOff();musicStop();$('#banner').classList.remove('show','count');
   const ni=nextIdx();setTheme(THEMES[ni<0?ri(0,THEMES.length-1):ni],false);
   show('map');$('#changeBuddy').textContent=buddy().e;
   const box=$('#levels');box.innerHTML='';
@@ -895,7 +1015,7 @@ function goMap(){
 }
 // ---- rest screen ----
 function goRest(){
-  flowId++;state='rest';hush();engineOff();$('#banner').classList.remove('show');
+  flowId++;state='rest';hush();engineOff();musicStop();$('#banner').classList.remove('show');
   if(!S.restUntil){S.restUntil=+S.settings.restMin===-1?-1:Date.now()+(+S.settings.restMin||30)*60000;save()}
   $('#restBuddy').textContent=buddy().e;updateRestText();show('rest');
   say([...nameJoin(L()==='es'?'¡Hora de descansar':'Time to rest'),[tr('restBye')]]);
@@ -928,13 +1048,22 @@ function showUnlock(u,my){
   });
 }
 function startLevel(li){
-  flowId++;hush();level=li;setTheme(THEMES[li],true);speed=0;playerX=0;steerVis=0;stars=0;bumpT=0;raceT=0;lastInputT=0;
-  starEl.textContent='⭐ 0';$('#progCar').textContent=buddy().e;state='race';show('hud');engineOn();
-  say(tr('ready'));
+  flowId++;hush();musicStop();level=li;setTheme(THEMES[li],true);speed=0;playerX=0;steerVis=0;stars=0;bumpT=0;raceT=0;lastInputT=0;
+  turbo=0;charge=0;turboReady=false;turboHinted=false;boostT=0;air=0;combo=0;lastCollectT=-9;lastTurboUI='';updateTurboBtn();
+  starEl.textContent='⭐ 0';$('#progCar').textContent=buddy().e;show('hud');
+  // 3 · 2 · 1 · ¡YA! countdown, then the race starts
+  state='count';countT=0;countStep=-1;say(tr('ready'));
+}
+function updateCount(dt){
+  countT+=dt;const step=Math.min(3,Math.floor(countT/.8)),bn=$('#banner');
+  if(step!==countStep){countStep=step;bn.classList.add('count');bn.textContent=step<3?String(3-step):tr('go');
+    bn.classList.remove('show');void bn.offsetWidth;bn.classList.add('show');SFX.go(step);if(step===3){engineOn();musicStart()}}
+  if(countT>=2.4){state='race';setTimeout(()=>{if(state==='race'){bn.classList.remove('show');bn.classList.remove('count')}},600)}
 }
 async function finishLevel(){
-  const my=++flowId;state='finish';engineOff();touches.clear();
-  $('#banner').classList.add('show');confetti();SFX.yay();
+  const my=++flowId;state='finish';engineOff();musicStop();touches.clear();turbo=0;boostT=0;air=0;
+  const bn=$('#banner');bn.classList.remove('count');bn.textContent=tr('did');
+  bn.classList.add('show');confetti();fireworks(6);SFX.yay();
   S.totalStars+=stars;S.completed[level]=true;S.unlocked=Math.max(S.unlocked,Math.min(THEMES.length,level+2));S.levelsDone++;
   S.play.races++;dayRec().races++;save();
   const es=L()==='es';
@@ -1252,13 +1381,13 @@ const menuOpen=()=>$('#parent').classList.contains('on')||$('#gate').classList.c
 pc.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();downAt=Date.now();pc.classList.add('holding');clearTimeout(holdT);
   holdT=setTimeout(()=>{pc.classList.remove('holding');downAt=0;if(!$('#parent').classList.contains('on')){$('#gate').classList.remove('on');openParent()}},3000)});
 pc.addEventListener('pointerup',e=>{e.stopPropagation();const quick=downAt&&Date.now()-downAt<800;clearTimeout(holdT);pc.classList.remove('holding');downAt=0;
-  if(quick&&state!=='race'&&!menuOpen())openGate()});
+  if(quick&&state!=='race'&&state!=='count'&&!menuOpen())openGate()});
 for(const ev of ['pointercancel','pointerleave'])pc.addEventListener(ev,()=>{clearTimeout(holdT);pc.classList.remove('holding')});
 // Grown-ups check: tap 3 numbers that are written as words (a child who can't read can't pass it)
 let gateSeq=[],gatePos=0;
 function gateDots(){$('#gateDots').textContent='●'.repeat(gatePos)+'○'.repeat(gateSeq.length-gatePos)}
 function openGate(){
-  paused=true;hush();engineOff();touches.clear();
+  paused=true;hush();engineOff();musicStop();touches.clear();
   gateSeq=shuffle([1,2,3,4,5,6,7,8,9]).slice(0,3);gatePos=0;
   $('#gateWords').innerHTML=`${gateSeq.map(n=>NUMS.en[n]).join(' · ')}<br><small>${gateSeq.map(n=>NUMS.es[n]).join(' · ')}</small>`;gateDots();
   const pad=$('#gatePad');pad.innerHTML='';
@@ -1267,7 +1396,7 @@ function openGate(){
     else{gatePos=0;gateDots();const c=$('.gatecard');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')}};pad.appendChild(b)}
   $('#gate').classList.add('on');
 }
-function closeGate(){$('#gate').classList.remove('on');if(!$('#parent').classList.contains('on')){paused=false;if(state==='race')engineOn()}}
+function closeGate(){$('#gate').classList.remove('on');if(!$('#parent').classList.contains('on')){paused=false;if(state==='race'){engineOn();musicStart()}}}
 $('#gateClose').onclick=closeGate;
 /* ---------- family voice: grown-ups record "¡Eso es!" etc. — saved only on this phone ---------- */
 const VDB={db:null,
@@ -1415,12 +1544,12 @@ function updateLimitInfo(){
   $('#limitInfo').textContent=s;
 }
 function openParent(){
-  paused=true;hush();engineOff();touches.clear();
+  paused=true;hush();engineOff();musicStop();touches.clear();
   $('#kidName').value=S.settings.kidName||'';
   document.querySelectorAll('[name=nameLang]').forEach(r=>r.checked=r.value===(S.settings.nameLang||'es'));
   $('#limitSel').value=S.settings.limit||'off';$('#restSel').value=String(S.settings.restMin||30);$('#setMini').checked=!!S.settings.minigames;
   renderProgress();updateLimitInfo();$('#recMsg').textContent='';loadClips().then(renderClips);$('.pcard').scrollTop=0;
-  $('#setSound').checked=S.settings.sound;$('#setVoice').checked=S.settings.voice;
+  $('#setSound').checked=S.settings.sound;$('#setMusic').checked=S.settings.music!==false;$('#setVoice').checked=S.settings.voice;
   document.querySelectorAll('[name=lang]').forEach(r=>r.checked=r.value===L());
   document.querySelectorAll('[name=speed]').forEach(r=>r.checked=r.value===S.settings.speed);
   fillVoiceMenus();
@@ -1433,7 +1562,7 @@ function readParent(){
   S.settings.kidName=$('#kidName').value.trim().slice(0,20);
   const nl=document.querySelector('[name=nameLang]:checked');if(nl)S.settings.nameLang=nl.value;
   S.settings.limit=$('#limitSel').value;S.settings.restMin=+$('#restSel').value;S.settings.minigames=$('#setMini').checked;
-  S.settings.sound=$('#setSound').checked;S.settings.voice=$('#setVoice').checked;
+  S.settings.sound=$('#setSound').checked;S.settings.music=$('#setMusic').checked;S.settings.voice=$('#setVoice').checked;
   document.querySelectorAll('[data-sub]').forEach(c=>S.settings.subjects[c.dataset.sub]=c.checked);
   const m=document.querySelector('[name=math]:checked');if(m)S.settings.math=m.value;
   const p=document.querySelector('[name=per]:checked');if(p)S.settings.perLevel=+p.value;
@@ -1468,7 +1597,7 @@ $('#testEn').onclick=()=>{audioInit();testVoice('en')};
 $('#testEs').onclick=()=>{audioInit();testVoice('es')};
 $('#voiceEn').onchange=$('#voiceEs').onchange=e=>{badVoices.delete(e.target.value);saveBad();readParent()};
 document.querySelectorAll('[name=speed],[name=lang]').forEach(r=>r.onchange=()=>readParent());
-function closeParent(){if(recState)stopRec();readParent();$('#parent').classList.remove('on');paused=false;if(state==='race')engineOn()}
+function closeParent(){if(recState)stopRec();readParent();$('#parent').classList.remove('on');paused=false;if(state==='race'){engineOn();musicStart()}}
 $('#pClose').onclick=closeParent;$('#pX').onclick=closeParent;
 // jump buttons: scroll the settings card straight to a section
 document.querySelectorAll('.pjump [data-go]').forEach(b=>b.onclick=()=>{
@@ -1487,12 +1616,15 @@ document.querySelectorAll('.lp').forEach(b=>b.addEventListener('click',()=>{unlo
 onTap($('#bookBtn'),()=>{SFX.tap();goBook()});
 onTap($('#bookBack'),()=>{SFX.tap();goMap()});
 onTap($('#garageBtn'),()=>{SFX.tap();goGarage()});
+// horn and turbo react on touch-down so they feel instant
+$('#hornBtn').addEventListener('pointerdown',e=>{e.preventDefault();unlock();honk()});
+$('#turboBtn').addEventListener('pointerdown',e=>{e.preventDefault();unlock();if(turboReady)goTurbo();else if(state==='race'&&turbo<=0){SFX.tap();wiggle($('#turboBtn'))}});
 onTap($('#garageBack'),()=>{SFX.tap();goMap()});
 onTap($('#changeBuddy'),()=>{SFX.tap();goBuddy()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();engineOff();touches.clear();save();try{mediaEl.pause()}catch(e){}}
-  else{if(!mediaBusy)mediaIdle();if(state==='race'&&!paused){audioInit();engineOn()}}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();engineOff();musicStop();touches.clear();save();try{mediaEl.pause()}catch(e){}}
+  else{if(!mediaBusy)mediaIdle();if(state==='race'&&!paused){audioInit();engineOn();musicStart()}}});
 
-const VERSION='v11';$('#verLbl').textContent=VERSION;$('#verSet').textContent='· '+VERSION;
+const VERSION='v12';$('#verLbl').textContent=VERSION;$('#verSet').textContent='· '+VERSION;
 applyLang();resize();setTheme(THEMES[0],false);show('title');requestAnimationFrame(frame);
 loadClips();keepStorage();
 if(restActive()){goRest()}
