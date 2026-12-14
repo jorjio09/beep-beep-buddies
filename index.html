@@ -633,8 +633,23 @@ async function say(list,interrupt=true){
   for(let i=0;i<list.length;i++){const [t,l]=list[i];if(tok!==speakTok)return;await sayOne(t,l||L(),tok);if(i<list.length-1)await sleep(220)}
 }
 function hush(){speakTok++;if(synth)synth.cancel()}
+/* ---------- iPhone silent switch ----------
+   The silent switch mutes Web Audio (game sounds, recordings) but not the media player.
+   Family recordings play through a media element, and on older iPhones (no audioSession)
+   a silent looping track keeps game sounds audible even with the switch on silent. */
+function silentWavURL(sec){const sr=8000,n=Math.round(sr*sec),b=new Uint8Array(44+n),v=new DataView(b.buffer),ws=(o,s)=>{for(let i=0;i<s.length;i++)b[o+i]=s.charCodeAt(i)};
+  ws(0,'RIFF');v.setUint32(4,36+n,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr,true);
+  v.setUint16(32,1,true);v.setUint16(34,8,true);ws(36,'data');v.setUint32(40,n,true);b.fill(128,44);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+const SILENT_URL=silentWavURL(.5);
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const NEEDS_UNMUTE=IS_IOS&&!('audioSession' in navigator);
+const mediaEl=new Audio();mediaEl.setAttribute('playsinline','');mediaEl.preload='auto';
+let mediaUnlocked=false,mediaBusy=false;
+function mediaIdle(){if(NEEDS_UNMUTE&&mediaUnlocked&&!document.hidden&&!micBusy){mediaEl.loop=true;mediaEl.src=SILENT_URL;const p=mediaEl.play();if(p&&p.catch)p.catch(()=>{})}else{try{mediaEl.pause()}catch(e){}}}
+function unlockMedia(){if(mediaUnlocked||micBusy)return;mediaUnlocked=true;mediaEl.loop=NEEDS_UNMUTE;mediaEl.src=SILENT_URL;
+  try{const p=mediaEl.play();if(p&&p.then)p.then(()=>{if(!NEEDS_UNMUTE)mediaEl.pause()}).catch(()=>{mediaUnlocked=false})}catch(e){mediaUnlocked=false}}
 let unlockedSpeech=false;
-function unlock(){audioInit();if(!unlockedSpeech&&synth){unlockedSpeech=true;const u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u)}}
+function unlock(){audioInit();unlockMedia();if(!unlockedSpeech&&synth){unlockedSpeech=true;const u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u)}}
 document.addEventListener('touchend',unlock,{passive:true});document.addEventListener('click',unlock);
 
 /* ---------- canvas ---------- */
@@ -1268,13 +1283,25 @@ function trimRange(buf){const d=buf.getChannelData(0),sr=buf.sampleRate;let peak
   a=Math.max(0,a-sr*.06);b=Math.min(d.length,b+sr*.15);if(b<=a){a=0;b=d.length}return [a/sr,b/sr]}
 // works with both old (callback) and new (promise) Safari versions, without stray errors
 function decodeAudio(buf){return new Promise((res,rej)=>{const p=AC.decodeAudioData(buf.slice(0),res,rej);if(p&&p.catch)p.catch(rej)})}
-async function playClipObj(c){
-  audioInit();if(!AC||!c)return;
-  try{if(!c.buf){c.buf=await decodeAudio(c.data);c.trim=trimRange(c.buf)}
-    const src=AC.createBufferSource(),g=AC.createGain();src.buffer=c.buf;g.gain.value=1.3;src.connect(g);g.connect(AC.destination);
-    const [st,en]=c.trim;src.start(0,st,en-st);await new Promise(r=>{src.onended=r;setTimeout(r,(en-st)*1000+400)});
-  }catch(e){}
-}
+const clipCache={}; // per recording: playable URL, trimmed start/end, decoded audio
+async function prepClip(c){const k=clipCache[c.id]||(clipCache[c.id]={});
+  if(!k.url)k.url=URL.createObjectURL(new Blob([c.data],{type:c.mime||'audio/mp4'}));
+  if(k.trim===undefined){k.trim=null;audioInit();if(AC){try{k.buf=await decodeAudio(c.data);k.trim=trimRange(k.buf)}catch(e){}}}
+  return k}
+// Media player: plays even when the iPhone's silent switch is on
+function playViaMedia(k){return new Promise(res=>{
+  let done=false,tm=null;const [st,en]=k.trim||[0,0];
+  const fin=ok=>{if(done)return;done=true;clearTimeout(tm);mediaEl.onended=null;mediaEl.onerror=null;mediaBusy=false;mediaIdle();res(ok)};
+  mediaBusy=true;mediaEl.loop=false;mediaEl.onended=()=>fin(true);mediaEl.onerror=()=>fin(false);mediaEl.src=k.url;
+  if(st>.05)mediaEl.addEventListener('loadedmetadata',()=>{try{mediaEl.currentTime=st}catch(e){}},{once:true});
+  const arm=()=>{tm=setTimeout(()=>{try{mediaEl.pause()}catch(e){}fin(true)},(en>st?en-st:4)*1000+(st>.05?250:150))};
+  let p;try{p=mediaEl.play()}catch(e){fin(false);return}
+  if(p&&p.then)p.then(arm).catch(()=>fin(false));else arm();
+})}
+async function playViaWebAudio(k){if(!AC||!k.buf)return false;
+  try{const src=AC.createBufferSource(),g=AC.createGain();src.buffer=k.buf;g.gain.value=1.3;src.connect(g);g.connect(AC.destination);
+    const [st,en]=k.trim||[0,k.buf.duration];src.start(0,st,en-st);await new Promise(r=>{src.onended=r;setTimeout(r,(en-st)*1000+400)});return true}catch(e){return false}}
+async function playClipObj(c){if(!c)return;const k=await prepClip(c);if(await playViaMedia(k))return;await playViaWebAudio(k)}
 async function playClip(slot){if(!S.settings.voice)return;const list=CLIPS.filter(c=>c.slot===slot);if(list.length)await playClipObj(pick(list))}
 let recState=null;
 // Home Screen icon and Safari tab keep separate storage on iPhone
@@ -1312,7 +1339,7 @@ function recUI(mode,text){
   $('#recCount').textContent='';
   if(mode==='recording'){let s=5;$('#recCount').textContent=s;recTick=setInterval(()=>{s--;$('#recCount').textContent=Math.max(0,s)},1000)}
 }
-function restoreSession(){micBusy=false;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
+function restoreSession(){micBusy=false;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}mediaIdle()}
 function micErrorText(err){const n=(err&&err.name)||'';
   if(n==='NotAllowedError'||n==='SecurityError')return 'The microphone was not allowed. Close the game completely (swipe it away), open it again and tap Allow when the iPhone asks. If it never asks: iPhone Settings → Apps → Safari → Microphone → Ask. Or use “📁 Use a voice memo” instead.';
   if(n==='NotFoundError')return 'No microphone was found on this device.';
@@ -1327,7 +1354,7 @@ async function savedThenPlay(clip){recUI('saved','Saved! This is how it will sou
 async function toggleRec(slot){
   if(recState){stopRec();return}
   if(CLIPS.filter(c=>c.slot===slot).length>=3){recUI('error','This one already has 3 recordings. Delete one (🗑) to record a new one.');return}
-  micBusy=true;hush();
+  micBusy=true;hush();try{mediaEl.pause()}catch(e){}
   recUI('starting','Starting the microphone… If the iPhone asks to use the microphone, tap Allow.');
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){restoreSession();
     recUI('error','This phone can’t record inside the game. Use “📁 Use a voice memo” instead: record in the Voice Memos app, tap ••• → Save to Files, then pick it here.');return}
@@ -1462,9 +1489,10 @@ onTap($('#bookBack'),()=>{SFX.tap();goMap()});
 onTap($('#garageBtn'),()=>{SFX.tap();goGarage()});
 onTap($('#garageBack'),()=>{SFX.tap();goMap()});
 onTap($('#changeBuddy'),()=>{SFX.tap();goBuddy()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();engineOff();touches.clear();save()}else if(state==='race'&&!paused){audioInit();engineOn()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();engineOff();touches.clear();save();try{mediaEl.pause()}catch(e){}}
+  else{if(!mediaBusy)mediaIdle();if(state==='race'&&!paused){audioInit();engineOn()}}});
 
-const VERSION='v10';$('#verLbl').textContent=VERSION;$('#verSet').textContent='· '+VERSION;
+const VERSION='v11';$('#verLbl').textContent=VERSION;$('#verSet').textContent='· '+VERSION;
 applyLang();resize();setTheme(THEMES[0],false);show('title');requestAnimationFrame(frame);
 loadClips();keepStorage();
 if(restActive()){goRest()}
